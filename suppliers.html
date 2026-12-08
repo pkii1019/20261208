@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>供應商主檔｜自行車零件廠 ERP</title>
+<link rel="stylesheet" href="style.css">
+<!--
+=====================================================================
+  供應商主檔（suppliers.html）
+  ---------------------------------------------------------------
+  集合名稱：suppliers｜文件編號：供應商代號（例如 MET-001），所以代號不會重複
+  欄位：code 供應商代號、name 供應商名稱、taxId 統一編號、category 供應類別、
+        contact 聯絡人、phone 電話、email 電子郵件、paymentTerm 付款條件、
+        leadTime 交期天數、status 狀態（合作中／暫停往來）、note 備註
+  權限：admin、production、warehouse 可以進來；只有 admin 可以刪除
+=====================================================================
+-->
+<style>
+  .sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .sum button { margin: 0; text-align: left; background: var(--card); color: var(--dark); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .sum button b { display: block; font-size: 24px; color: var(--teal); }
+  .sum button.on { border: 2px solid var(--teal); background: var(--mint); }
+  .inline { display: flex; gap: 8px; align-items: flex-end; }
+  .inline input { flex: 1; }
+  .inline button { margin: 0; white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  tr.paused td { background: var(--warnbg); }
+  .tag { font-size: 13px; padding: 2px 8px; border-radius: 6px; background: var(--mint); color: var(--teal); }
+  .tag.off { background: #E5E7EB; color: #4B5563; }
+  .tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .tools > div { min-width: 180px; }
+  .muted { color: #5B6475; font-size: 14px; }
+</style>
+</head>
+<body class="loading">
+<header id="appHeader"></header>
+<main>
+
+  <!-- ===== 各供應類別統計（點一下可篩選） ===== -->
+  <div id="summary" class="sum"></div>
+
+  <!-- ===== 新增／修改表單 ===== -->
+  <section class="card">
+    <h2 id="formTitle">新增供應商</h2>
+    <div class="row">
+      <div><label for="fCategory">供應類別 *</label><select id="fCategory"></select></div>
+      <div>
+        <label for="fCode">供應商代號 *</label>
+        <div class="inline">
+          <input id="fCode" placeholder="例如 MET-001">
+          <button id="btnAutoCode" class="secondary" type="button">自動編號</button>
+        </div>
+      </div>
+      <div><label for="fStatus">往來狀態</label>
+        <select id="fStatus">
+          <option value="active">合作中</option>
+          <option value="inactive">暫停往來</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div><label for="fName">供應商名稱 *</label><input id="fName" placeholder="例如 宏達鋁業股份有限公司"></div>
+      <div><label for="fTaxId">統一編號</label><input id="fTaxId" maxlength="8" placeholder="例如 12345678"></div>
+      <div><label for="fContact">聯絡人</label><input id="fContact" placeholder="例如 林先生"></div>
+    </div>
+
+    <div class="row">
+      <div><label for="fPhone">聯絡電話</label><input id="fPhone" placeholder="例如 04-2345-6789"></div>
+      <div><label for="fEmail">電子郵件</label><input id="fEmail" type="email" placeholder="例如 sales@example.com"></div>
+      <div><label for="fPayment">付款條件</label>
+        <select id="fPayment">
+          <option>月結30天</option>
+          <option>月結60天</option>
+          <option>月結90天</option>
+          <option>貨到付款</option>
+          <option>預付</option>
+        </select>
+      </div>
+      <div><label for="fLeadTime">平均交期（天）</label><input id="fLeadTime" type="number" min="0" step="1" value="14"></div>
+    </div>
+
+    <label for="fNote">備註（主要供貨品項、加工限制等）</label>
+    <input id="fNote" placeholder="例如 供應 6061/7075 鋁管、陽極處理">
+
+    <button id="btnSave">儲存供應商</button>
+    <button id="btnCancel" class="secondary hidden" type="button">取消修改</button>
+    <div id="formMsg" class="msg"></div>
+  </section>
+
+  <!-- ===== 供應商清單 ===== -->
+  <section class="card">
+    <h2>供應商清單</h2>
+    <div class="tools">
+      <div><label for="qCategory">供應類別</label><select id="qCategory"></select></div>
+      <div><label for="qStatus">往來狀態</label>
+        <select id="qStatus">
+          <option value="">全部</option>
+          <option value="active">合作中</option>
+          <option value="inactive">暫停往來</option>
+        </select>
+      </div>
+      <div style="flex:1"><label for="qText">搜尋（代號、名稱、統編、聯絡人、備註）</label><input id="qText" placeholder="輸入關鍵字"></div>
+      <div><button id="btnCsv" class="secondary" type="button">匯出 CSV</button></div>
+    </div>
+    <p id="count" class="muted"></p>
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th>代號</th><th>供應商名稱</th><th>供應類別</th><th>統編</th>
+        <th>聯絡人</th><th>電話</th><th>付款條件</th><th class="num">交期(天)</th>
+        <th>狀態</th><th></th>
+      </tr></thead>
+      <tbody id="list"></tbody>
+    </table></div>
+    <div id="listMsg" class="msg"></div>
+  </section>
+</main>
+
+<script type="module">
+import {
+  requirePage, setData, listData, getData, deleteData,
+  showMsg, esc, errorText, hasRole
+} from "./common.js";
+
+await requirePage({ roles: ["admin", "production", "warehouse"] });
+
+const CATEGORIES = {
+  "金屬原料":         { prefix: "MET" },
+  "表面處理／塗裝":   { prefix: "SRF" },
+  "塑膠／橡膠件":     { prefix: "PLS" },
+  "標準件／五金":     { prefix: "HDW" },
+  "電控／電子零件":   { prefix: "ELC" },
+  "包裝／其他":       { prefix: "PKG" }
+};
+const STATUS_TEXT = { active: "合作中", inactive: "暫停往來" };
+
+let suppliers = [];
+let editingCode = null;
+const $ = id => document.getElementById(id);
+const num = id => Number($(id).value || 0);
+
+$("fCategory").innerHTML = Object.keys(CATEGORIES).map(c => `<option>${esc(c)}</option>`).join("");
+$("qCategory").innerHTML = '<option value="">全部</option>' +
+  Object.keys(CATEGORIES).map(c => `<option>${esc(c)}</option>`).join("");
+
+$("fCategory").onchange = () => {
+  if (!editingCode) $("fCode").value = "";
+};
+
+function nextCode() {
+  const prefix = CATEGORIES[$("fCategory").value].prefix + "-";
+  const max = suppliers
+    .filter(s => String(s.code).startsWith(prefix))
+    .map(s => parseInt(String(s.code).slice(prefix.length), 10) || 0)
+    .reduce((a, b) => Math.max(a, b), 0);
+  return prefix + String(max + 1).padStart(3, "0");
+}
+$("btnAutoCode").onclick = () => { $("fCode").value = nextCode(); };
+
+function resetForm() {
+  editingCode = null;
+  $("formTitle").textContent = "新增供應商";
+  $("btnSave").textContent = "儲存供應商";
+  $("btnCancel").classList.add("hidden");
+  $("fCode").disabled = false;
+  $("btnAutoCode").disabled = false;
+  ["fCode", "fName", "fTaxId", "fContact", "fPhone", "fEmail", "fNote"].forEach(id => $(id).value = "");
+  $("fPayment").value = "月結30天";
+  $("fLeadTime").value = 14;
+  $("fStatus").value = "active";
+}
+$("btnCancel").onclick = () => { resetForm(); $("formMsg").className = "msg"; };
+
+$("btnSave").onclick = async () => {
+  const code = $("fCode").value.trim().toUpperCase();
+  const taxId = $("fTaxId").value.trim();
+  const data = {
+    code,
+    name: $("fName").value.trim(),
+    category: $("fCategory").value,
+    taxId,
+    contact: $("fContact").value.trim(),
+    phone: $("fPhone").value.trim(),
+    email: $("fEmail").value.trim(),
+    paymentTerm: $("fPayment").value,
+    leadTime: num("fLeadTime"),
+    status: $("fStatus").value,
+    note: $("fNote").value.trim()
+  };
+
+  if (!code || !data.name) return showMsg("formMsg", "供應商代號和供應商名稱必填", "err");
+  if (!/^[A-Z0-9-]+$/.test(code)) return showMsg("formMsg", "供應商代號只能用英文、數字和「-」", "err");
+  if (taxId && !/^\d{8}$/.test(taxId)) return showMsg("formMsg", "統一編號需為 8 碼數字", "err");
+  if (data.leadTime < 0 || Number.isNaN(data.leadTime)) {
+    return showMsg("formMsg", "交期天數不能是負數", "err");
+  }
+
+  try {
+    if (!editingCode && await getData("suppliers", code)) {
+      return showMsg("formMsg", `供應商代號 ${code} 已經存在，請換一個或按清單的「修改」`, "err");
+    }
+    await setData("suppliers", code, data);
+    showMsg("formMsg", (editingCode ? "已修改 " : "已新增 ") + code + " " + data.name, "ok");
+    resetForm();
+    await load();
+  } catch (err) {
+    showMsg("formMsg", errorText(err), "err");
+  }
+};
+
+function startEdit(code) {
+  const s = suppliers.find(x => x.code === code);
+  if (!s) return;
+  editingCode = code;
+  $("formTitle").textContent = "修改供應商：" + code;
+  $("btnSave").textContent = "儲存修改";
+  $("btnCancel").classList.remove("hidden");
+  $("fCategory").value = CATEGORIES[s.category] ? s.category : Object.keys(CATEGORIES)[0];
+  $("fCode").value = s.code;
+  $("fCode").disabled = true;
+  $("btnAutoCode").disabled = true;
+  $("fName").value = s.name || "";
+  $("fTaxId").value = s.taxId || "";
+  $("fContact").value = s.contact || "";
+  $("fPhone").value = s.phone || "";
+  $("fEmail").value = s.email || "";
+  $("fPayment").value = s.paymentTerm || "月結30天";
+  $("fLeadTime").value = s.leadTime ?? 14;
+  $("fStatus").value = s.status || "active";
+  $("fNote").value = s.note || "";
+  $("formMsg").className = "msg";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function load() {
+  try {
+    suppliers = await listData("suppliers", "code");
+    render();
+  } catch (err) {
+    showMsg("listMsg", errorText(err), "err");
+  }
+}
+
+function filtered() {
+  const cat = $("qCategory").value;
+  const st = $("qStatus").value;
+  const text = $("qText").value.trim().toLowerCase();
+  return suppliers.filter(s =>
+    (!cat || s.category === cat) &&
+    (!st || (s.status || "active") === st) &&
+    (!text || [s.code, s.name, s.taxId, s.contact, s.note].join(" ").toLowerCase().includes(text))
+  );
+}
+
+function render() {
+  const cur = $("qCategory").value;
+  const pausedCount = suppliers.filter(s => s.status === "inactive").length;
+  $("summary").innerHTML =
+    `<button data-cat="" class="${cur === "" ? "on" : ""}">全部供應商<b>${suppliers.length}</b></button>` +
+    Object.keys(CATEGORIES).map(c =>
+      `<button data-cat="${esc(c)}" class="${cur === c ? "on" : ""}">${esc(c)}<b>${suppliers.filter(s => s.category === c).length}</b></button>`
+    ).join("") +
+    `<button data-paused="1">暫停往來<b style="color:var(--warn)">${pausedCount}</b></button>`;
+
+  document.querySelectorAll("#summary [data-cat]").forEach(b => {
+    b.onclick = () => { $("qCategory").value = b.dataset.cat; $("qStatus").value = ""; render(); };
+  });
+  document.querySelector("#summary [data-paused]").onclick = () => {
+    $("qCategory").value = "";
+    $("qStatus").value = "inactive";
+    render();
+  };
+
+  const rows = filtered();
+  $("count").textContent = `共 ${rows.length} 筆`;
+  const canDelete = hasRole("admin");
+
+  $("list").innerHTML = rows.map(s => {
+    const isPaused = s.status === "inactive";
+    return `<tr class="${isPaused ? "paused" : ""}">
+      <td>${esc(s.code)}</td>
+      <td>${esc(s.name)}</td>
+      <td>${esc(s.category)}</td>
+      <td>${esc(s.taxId)}</td>
+      <td>${esc(s.contact)}</td>
+      <td>${esc(s.phone)}</td>
+      <td>${esc(s.paymentTerm)}</td>
+      <td class="num">${Number(s.leadTime ?? 0).toLocaleString()}</td>
+      <td><span class="tag ${isPaused ? "off" : ""}">${STATUS_TEXT[s.status] || "合作中"}</span></td>
+      <td>
+        <button class="small" data-edit="${esc(s.code)}">修改</button>
+        ${canDelete ? `<button class="small danger" data-del="${esc(s.code)}">刪除</button>` : ""}
+      </td></tr>`;
+  }).join("") || '<tr><td colspan="10">沒有符合的供應商</td></tr>';
+
+  document.querySelectorAll("[data-edit]").forEach(b => {
+    b.onclick = () => startEdit(b.dataset.edit);
+  });
+  document.querySelectorAll("[data-del]").forEach(b => {
+    b.onclick = async () => {
+      const code = b.dataset.del;
+      if (!confirm(`確定要刪除供應商 ${code}？刪除後無法復原。\n（若只是暫時不往來，建議改成「暫停往來」）`)) return;
+      try {
+        await deleteData("suppliers", code);
+        showMsg("listMsg", "已刪除 " + code, "ok");
+        if (editingCode === code) resetForm();
+        await load();
+      } catch (err) {
+        showMsg("listMsg", errorText(err), "err");
+      }
+    };
+  });
+}
+
+["qCategory", "qStatus"].forEach(id => $(id).onchange = render);
+$("qText").oninput = render;
+
+$("btnCsv").onclick = () => {
+  const head = ["供應商代號", "供應商名稱", "供應類別", "統一編號", "聯絡人", "電話", "電子郵件", "付款條件", "交期天數", "狀態", "備註"];
+  const rows = filtered().map(s => [
+    s.code, s.name, s.category, s.taxId, s.contact, s.phone, s.email,
+    s.paymentTerm, s.leadTime, STATUS_TEXT[s.status] || "合作中", s.note
+  ]);
+  const csv = [head, ...rows].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `供應商主檔_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+};
+
+load();
+</script>
+</body>
+</html>
