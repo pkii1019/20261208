@@ -30,7 +30,7 @@ export const STATUS = { pending: "待審核", active: "啟用", disabled: "停�
 export const PAGES = [
   { file: "home.html",      label: "首頁",     roles: null },
   { file: "customers.html", label: "客戶主檔", roles: null },
-  { file: "products.html",  label: "產品主檔", roles: ["admin", "production"] },
+  { file: "products.html",  label: "產品主檔", roles: ["admin", "production", "sales"] },
   { file: "suppliers.html", label: "供應商主檔", roles: ["admin", "production", "warehouse"] },
   // { file: "orders.html",   label: "接單",     roles: ["admin", "sales"] },
   { file: "members.html",   label: "會員管理", roles: ["admin"] }
